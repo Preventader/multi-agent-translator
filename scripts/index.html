@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多智能体翻译润色系统 · Demo</title>
+<style>
+  :root {
+    --bg: #0d1117; --surface: #161b22; --surface2: #1c2330; --border: #30363d;
+    --accent: #58a6ff; --accent2: #f778ba; --green: #3fb950; --yellow: #d29922;
+    --red: #f85149; --purple: #bc8cff; --text: #e6edf3; --muted: #8b949e;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+  }
+  header {
+    background: linear-gradient(135deg, #1a1f2e 0%, #0d1117 100%);
+    border-bottom: 1px solid var(--border); padding: 18px 28px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  header .logo {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 700; color: #fff;
+  }
+  header h1 { font-size: 20px; font-weight: 600; }
+  header .subtitle { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  header .badge {
+    margin-left: auto; padding: 5px 12px; border-radius: 20px;
+    background: rgba(88,166,255,.12); color: var(--accent);
+    font-size: 12px; border: 1px solid rgba(88,166,255,.3);
+  }
+  .layout { display: grid; grid-template-columns: 340px 1fr 420px; gap: 16px; padding: 16px; height: calc(100vh - 77px); }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+  .panel-header { padding: 14px 18px; border-bottom: 1px solid var(--border); font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .panel-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+  .input-group { margin-bottom: 16px; }
+  .input-group label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  textarea, input[type="text"], select {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; color: var(--text); font-size: 13px;
+    font-family: inherit; resize: vertical; transition: border-color .2s;
+  }
+  textarea:focus, input:focus, select:focus { outline: none; border-color: var(--accent); }
+  textarea { min-height: 140px; line-height: 1.6; }
+  select { cursor: pointer; }
+  .btn {
+    width: 100%; padding: 11px; border: none; border-radius: 8px; cursor: pointer;
+    font-size: 14px; font-weight: 600; transition: all .2s; font-family: inherit;
+  }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), #4c8fd6); color: #fff; }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(88,166,255,.35); }
+  .btn-primary:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-ghost { background: var(--surface2); color: var(--muted); border: 1px solid var(--border); margin-top: 8px; }
+  .btn-ghost:hover { color: var(--text); border-color: var(--accent); }
+  .char-count { font-size: 11px; color: var(--muted); text-align: right; margin-top: 4px; }
+  .dropzone {  /* §2.4 文件上传 */
+    border: 1.5px dashed var(--border); border-radius: 8px; padding: 16px;
+    text-align: center; cursor: pointer; transition: all .2s; background: var(--surface2);
+  }
+  .dropzone:hover { border-color: var(--accent); background: rgba(88,166,255,.05); }
+  .dropzone.dragover { border-color: var(--accent); background: rgba(88,166,255,.1); }
+  .dropzone .dz-icon { font-size: 24px; margin-bottom: 6px; }
+  .dropzone .dz-text { font-size: 12px; color: var(--muted); }
+  .dropzone .dz-formats { font-size: 10px; color: var(--border); margin-top: 4px; }
+  .file-loaded { font-size: 11px; color: var(--green); margin-top: 6px; display: none; }
+  /* §2.6 术语表面板 */
+  .glossary-section { margin-top: 8px; }
+  .glossary-toggle { font-size: 12px; color: var(--accent); cursor: pointer; display: flex; align-items: center; gap: 4px; }
+  .glossary-toggle:hover { text-decoration: underline; }
+  .glossary-body { margin-top: 8px; display: none; }
+  .glossary-body.open { display: block; }
+  .glossary-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .glossary-table th { text-align: left; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--border); font-weight: 500; }
+  .glossary-table td { padding: 2px 6px; }
+  .glossary-table input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; color: var(--text); font-size: 11px; }
+  .glossary-table input:focus { border-color: var(--accent); }
+  .glossary-del { color: var(--red); cursor: pointer; font-size: 13px; }
+  .glossary-add { margin-top: 6px; font-size: 11px; color: var(--accent); cursor: pointer; }
+  .glossary-add:hover { text-decoration: underline; }
+  /* §3.5 任务历史 */
+  .history-btn { font-size: 11px; color: var(--muted); cursor: pointer; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; }
+  .history-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .history-panel { position: fixed; top: 60px; right: 16px; width: 320px; max-height: 70vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; z-index: 100; box-shadow: 0 8px 32px rgba(0,0,0,.4); display: none; }
+  .history-panel.open { display: block; }
+  .history-panel h3 { font-size: 13px; margin-bottom: 10px; }
+  .history-item { padding: 8px; border-radius: 8px; cursor: pointer; margin-bottom: 6px; border: 1px solid var(--border); transition: all .2s; }
+  .history-item:hover { border-color: var(--accent); background: rgba(88,166,255,.05); }
+  .history-item .hi-title { font-size: 12px; font-weight: 500; margin-bottom: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .history-item .hi-meta { font-size: 10px; color: var(--muted); display: flex; gap: 8px; }
+  .history-item .hi-del { float: right; color: var(--red); font-size: 11px; }
+  .history-empty { font-size: 12px; color: var(--muted); text-align: center; padding: 20px; }
+  /* §4.6 可编辑译文 */
+  .edit-toggle { font-size: 11px; color: var(--accent); cursor: pointer; margin-bottom: 6px; display: inline-block; }
+  .compare-box.editable { background: var(--surface); border: 1px solid var(--accent); }
+  .compare-box textarea { width: 100%; min-height: 200px; background: transparent; border: none; color: var(--text); font-size: 13px; line-height: 1.6; resize: vertical; outline: none; font-family: inherit; }
+
+  .lang-row { display: flex; gap: 8px; }
+  .lang-row select { flex: 1; }
+  .lang-arrow { display: flex; align-items: center; color: var(--muted); font-size: 16px; }
+
+  /* 工作流画布 */
+  .canvas { position: relative; flex: 1; overflow: auto; padding: 24px; }
+  .canvas-inner { position: relative; min-width: 660px; min-height: 700px; }
+  .agent-node {
+    position: absolute; width: 180px; background: var(--surface2);
+    border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 14px;
+    transition: all .4s; z-index: 2;
+  }
+  .agent-node.active { border-color: var(--accent); box-shadow: 0 0 20px rgba(88,166,255,.3); }
+  .agent-node.done { border-color: var(--green); }
+  .agent-node.parallel { border-style: dashed; }
+  .agent-node .node-icon { font-size: 18px; margin-bottom: 4px; }
+  .agent-node .node-title { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+  .agent-node .node-desc { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .agent-node .node-status {
+    position: absolute; top: 10px; right: 10px; width: 10px; height: 10px;
+    border-radius: 50%; background: var(--border); transition: all .3s;
+  }
+  .agent-node.active .node-status { background: var(--accent); animation: pulse 1s infinite; }
+  .agent-node.done .node-status { background: var(--green); }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+  .agent-node .score {
+    margin-top: 6px; font-size: 11px; color: var(--yellow); display: none;
+  }
+  .agent-node.done .score { display: block; }
+  .agent-node .node-duration {  /* §3.4 节点耗时 */
+    position: absolute; bottom: 6px; right: 8px; font-size: 10px; color: var(--green); display: none;
+  }
+  .agent-node.done .node-duration { display: block; }
+  .agent-node .node-model {  /* §3.1 节点模型标签 */
+    font-size: 10px; color: var(--muted); margin-top: 2px; opacity: .7;
+  }
+
+
+/* ── 知识库节点（紫色主题）── */
+.kb-node {
+  position: absolute;
+  width: 170px;
+  background: rgba(139, 92, 246, 0.08);
+  border: 1.5px solid rgba(139, 92, 246, 0.3);
+  border-radius: 10px;
+  padding: 10px 12px;
+  text-align: center;
+  transition: all 0.3s;
+  z-index: 2;
+}
+.kb-node.active {
+  border-color: #a78bfa;
+  background: rgba(139, 92, 246, 0.15);
+  box-shadow: 0 0 12px rgba(139, 92, 246, 0.4);
+  animation: kb-pulse 1.5s infinite;
+}
+.kb-node.done {
+  border-color: #8b5cf6;
+  background: rgba(139, 92, 246, 0.06);
+  box-shadow: 0 0 6px rgba(139, 92, 246, 0.2);
+}
+@keyframes kb-pulse {
+  0%, 100% { box-shadow: 0 0 8px rgba(139, 92, 246, 0.3); }
+  50% { box-shadow: 0 0 16px rgba(139, 92, 246, 0.6); }
+}
+.kb-node .kb-node-icon { font-size: 18px; margin-bottom: 2px; }
+.kb-node .kb-node-title { font-size: 12px; font-weight: 600; color: #c4b5fd; margin-bottom: 2px; }
+.kb-node .kb-node-desc { font-size: 10px; color: #7c6f9e; line-height: 1.3; }
+.kb-node .kb-node-badge {
+  display: none; position: absolute; top: -8px; right: -8px;
+  background: #8b5cf6; color: #fff; font-size: 10px; font-weight: 700;
+  padding: 2px 6px; border-radius: 8px; min-width: 18px;
+}
+.kb-node .kb-node-badge.show { display: block; }
+.kb-link { stroke: rgba(139, 92, 246, 0.4); stroke-width: 1.5; stroke-dasharray: 4 3; fill: none; }
+.kb-link.active { stroke: #a78bfa; stroke-dasharray: 6 3; animation: kb-flow 1s infinite linear; }
+.kb-link.done { stroke: #8b5cf6; stroke-dasharray: none; }
+@keyframes kb-flow { to { stroke-dashoffset: -9; } }
+
+  /* 连线 SVG */
+  .links { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+  .link-line { stroke: var(--border); stroke-width: 1.5; fill: none; transition: stroke .4s; }
+  .link-line.active { stroke: var(--accent); stroke-dasharray: 5 4; animation: flow 1s linear infinite; }
+  .link-line.done { stroke: var(--green); }
+  @keyframes flow { to { stroke-dashoffset: -9; } }
+
+  /* 并行分组框 */
+  .parallel-box {
+    position: absolute; border: 1.5px dashed var(--purple); border-radius: 14px;
+    background: rgba(188,140,255,.04); z-index: 0;
+  }
+  .parallel-box .box-label {
+    position: absolute; top: -10px; left: 14px; background: var(--surface);
+    padding: 0 8px; font-size: 11px; color: var(--purple); font-weight: 600;
+  }
+
+  /* §3.2 总体进度条 */
+  .progress-bar-container {
+    padding: 8px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .progress-bar-container .progress-label { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .progress-bar-container .progress-track {
+    flex: 1; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden;
+  }
+  .progress-bar-container .progress-fill {
+    height: 100%; background: linear-gradient(90deg, var(--accent), var(--green));
+    border-radius: 3px; transition: width .6s ease; width: 0%;
+  }
+  .progress-bar-container .progress-pct { font-size: 12px; color: var(--accent); font-weight: 600; width: 40px; text-align: right; }
+
+  /* §4.10 结果区 Tab */
+  .tab-bar { display: flex; border-bottom: 1px solid var(--border); }
+  .tab-bar .tab {
+    padding: 10px 16px; font-size: 13px; color: var(--muted); cursor: pointer;
+    border-bottom: 2px solid transparent; transition: all .2s;
+  }
+  .tab-bar .tab:hover { color: var(--text); }
+  .tab-bar .tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .tab-content { display: none; padding: 16px 18px; overflow-y: auto; flex: 1; }
+  .tab-content.active { display: block; }
+  /* §4.11 知识库 Tab */
+  .kb-badge { display: inline-block; background: var(--red); color: #fff; font-size: 10px; padding: 1px 5px; border-radius: 10px; margin-left: 4px; }
+  .kb-toolbar { display: flex; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--border); align-items: center; }
+  .kb-toolbar select, .kb-toolbar input { flex: 1; min-height: 32px; }
+  .kb-toolbar button { padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface2); color: var(--text); cursor: pointer; font-size: 12px; white-space: nowrap; }
+  .kb-toolbar button:hover { border-color: var(--accent); color: var(--accent); }
+  .kb-stats { padding: 8px 18px; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--border); }
+  .kb-list { padding: 8px 18px; overflow-y: auto; flex: 1; }
+  .kb-item { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; font-size: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .kb-item:hover { border-color: var(--accent); }
+  .kb-type-tag { padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 600; }
+  .kb-type-tag.tm { background: rgba(88,166,255,.15); color: var(--accent); }
+  .kb-type-tag.tb { background: rgba(63,185,80,.15); color: var(--green); }
+  .kb-type-tag.ri { background: rgba(247,120,186,.15); color: var(--accent2); }
+  .kb-source { color: var(--text); font-weight: 500; }
+  .kb-target { color: var(--accent); }
+  .kb-domain { font-size: 10px; color: var(--muted); padding: 2px 6px; background: var(--surface2); border-radius: 4px; }
+  .kb-confidence { font-size: 10px; color: var(--yellow); }
+  .kb-confidence.confirmed { color: var(--green); }
+  .kb-item button { padding: 3px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface2); color: var(--muted); cursor: pointer; font-size: 11px; }
+  .kb-item button:hover { color: var(--accent); border-color: var(--accent); }
+  .kb-item button.del:hover { color: var(--red); border-color: var(--red); }
+  .kb-empty { text-align: center; padding: 40px; color: var(--muted); font-size: 13px; }
+  .kb-add-form { padding: 12px; border: 1px solid var(--accent); border-radius: 8px; margin-bottom: 12px; background: var(--surface2); }
+  .kb-add-form input { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px; color: var(--text); font-size: 12px; margin-bottom: 6px; }
+  .kb-add-form button { padding: 6px 14px; border: none; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; font-size: 12px; }
+  .kb-add-form .cancel-btn { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+
+  /* 结果区块 */
+  .result-section { margin-bottom: 18px; }
+  .result-section h4 { font-size: 13px; color: var(--accent); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .result-box {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; font-size: 13px; line-height: 1.7; white-space: pre-wrap; min-height: 40px;
+  }
+  .result-box .typing::after { content: "▋"; color: var(--accent); animation: blink .8s infinite; }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+  .score-bar { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .score-bar .bar-bg { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .score-bar .bar-fill { height: 100%; background: linear-gradient(90deg, var(--yellow), var(--green)); border-radius: 3px; transition: width .8s; }
+  .score-bar .bar-val { font-size: 12px; color: var(--muted); width: 36px; text-align: right; }
+  .log-line { font-size: 12px; color: var(--muted); padding: 3px 0; font-family: "SF Mono", Consolas, monospace; }
+  .log-line .ts { color: var(--border); } .log-line .ok { color: var(--green); } .log-line .info { color: var(--accent); }
+  .empty-hint { color: var(--muted); font-size: 13px; text-align: center; padding: 40px 0; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; margin-right: 4px; }
+  .pill.blue { background: rgba(88,166,255,.15); color: var(--accent); }
+  .pill.pink { background: rgba(247,120,186,.15); color: var(--accent2); }
+  .pill.purple { background: rgba(188,140,255,.15); color: var(--purple); }
+
+  /* §4.1 原文/译文对照 */
+  .compare-panel { display: flex; gap: 12px; margin-bottom: 18px; }
+  .compare-panel .compare-col { flex: 1; }
+  .compare-panel .compare-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+  .compare-panel .compare-box {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; font-size: 13px; line-height: 1.7; white-space: pre-wrap;
+    max-height: 300px; overflow-y: auto;
+  }
+
+  /* §4.2 评分卡 */
+  .score-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+  .score-card .card-title { font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+  .score-card .score-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .score-card .score-row .dim-name { font-size: 12px; width: 80px; color: var(--muted); }
+  .score-card .score-row .dim-bar { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .score-card .score-row .dim-fill { height: 100%; border-radius: 4px; transition: width .8s; }
+  .score-card .score-row .dim-val { font-size: 13px; font-weight: 600; width: 45px; text-align: right; }
+  .score-card .overall { text-align: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .score-card .overall .overall-val { font-size: 28px; font-weight: 700; color: var(--green); }
+  .score-card .overall .overall-label { font-size: 12px; color: var(--muted); }
+
+  /* §4.3 问题清单 */
+  .issue-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  .issue-item .issue-tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; margin-bottom: 4px; }
+  .issue-item .issue-tag.lang { background: rgba(88,166,255,.15); color: var(--accent); }
+  .issue-item .issue-tag.content { background: rgba(63,185,80,.15); color: var(--green); }
+  .issue-item .issue-tag.style { background: rgba(210,153,34,.15); color: var(--yellow); }
+  .issue-item .issue-tag.consistency { background: rgba(188,140,255,.15); color: var(--purple); }
+  .issue-item .issue-text { font-size: 12px; color: var(--text); line-height: 1.5; }
+  .issue-item .issue-suggestion { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* §3.4 阶段耗时表 */
+  .stage-table { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
+  .stage-table th { text-align: left; font-size: 12px; color: var(--muted); padding: 8px; border-bottom: 1px solid var(--border); }
+  .stage-table td { font-size: 12px; padding: 8px; border-bottom: 1px solid var(--surface2); }
+  .stage-table .stage-name { color: var(--text); }
+  .stage-table .stage-time { color: var(--green); font-family: "SF Mono", Consolas, monospace; }
+
+  /* §4.8 SSE 连接状态 */
+  .conn-status { font-size: 11px; padding: 2px 8px; border-radius: 10px; margin-left: auto; }
+  .conn-status.connected { background: rgba(63,185,80,.15); color: var(--green); }
+  .conn-status.connecting { background: rgba(210,153,34,.15); color: var(--yellow); }
+  .conn-status.reconnecting { background: rgba(247,120,186,.15); color: var(--accent2); }
+  .conn-status.disconnected { background: rgba(248,81,73,.15); color: var(--red); }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">AI</div>
+  <div>
+    <h1>多智能体翻译润色系统</h1>
+    <div class="subtitle">多 Agent 翻译润色工作流 · SSE 实时可视化 · Demo</div>
+  </div>
+  <div class="badge">Agent = 模型 + Harness</div>
+</header>
+
+<div class="layout">
+  <!-- 左：输入面板 -->
+  <div class="panel">
+    <div class="panel-header">📝 输入配置</div>
+    <div class="panel-body">
+      <!-- §2.1 源语言 / 目标语言选择 -->
+      <div class="input-group">
+        <label>翻译语言对</label>
+        <div class="lang-row">
+          <select id="sourceLang">
+            <option value="en" selected>英文</option>
+            <option value="zh">中文</option>
+            <option value="ja">日文</option>
+            <option value="ko">韩文</option>
+            <option value="fr">法文</option>
+            <option value="de">德文</option>
+            <option value="es">西班牙文</option>
+            <option value="ru">俄文</option>
+          </select>
+          <div class="lang-arrow">→</div>
+          <select id="targetLang">
+            <option value="en">英文</option>
+            <option value="zh" selected>中文</option>
+            <option value="ja">日文</option>
+            <option value="ko">韩文</option>
+            <option value="fr">法文</option>
+            <option value="de">德文</option>
+            <option value="es">西班牙文</option>
+            <option value="ru">俄文</option>
+          </select>
+        </div>
+      </div>
+      <!-- §2.2 翻译风格选择 -->
+      <div class="input-group">
+        <label>翻译风格</label>
+        <select id="styleSelect">
+          <option value="general" selected>通用 — 自然流畅</option>
+          <option value="formal">正式 — 学术/商业文档</option>
+          <option value="casual">口语 — 通俗易懂</option>
+          <option value="technical">技术 — 保留术语精确性</option>
+          <option value="literary">文学 — 注重文采修辞</option>
+        </select>
+      </div>
+      <!-- §2.3 领域输入 -->
+      <div class="input-group">
+        <label>专业领域（可选，提升术语识别）</label>
+        <input type="text" id="domainInput" placeholder="如：人工智能、医学、法律、金融">
+      </div>
+      <!-- §2.4 文件上传 -->
+      <div class="input-group">
+        <label>上传文件（.txt / .md / .docx / .pdf）</label>
+        <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+          <div class="dz-icon">📄</div>
+          <div class="dz-text">拖拽文件到此处 或 点击选择</div>
+          <div class="dz-formats">支持 .txt / .md / .docx / .pdf</div>
+        </div>
+        <input type="file" id="fileInput" style="display:none" accept=".txt,.md,.docx,.pdf">
+        <div class="file-loaded" id="fileLoaded"></div>
+      </div>
+      <!-- §2.6 术语表面板 -->
+      <div class="input-group glossary-section">
+        <div class="glossary-toggle" onclick="toggleGlossary()">
+          <span id="glossaryArrow">▶</span> 术语表（可选，保证术语一致）
+        </div>
+        <div class="glossary-body" id="glossaryBody">
+          <table class="glossary-table">
+            <thead><tr><th style="width:32%">原文术语</th><th style="width:32%">翻译</th><th style="width:30%">备注</th><th></th></tr></thead>
+            <tbody id="glossaryRows"></tbody>
+          </table>
+          <div class="glossary-add" onclick="addGlossaryRow()">+ 添加术语</div>
+        </div>
+      </div>
+      <div class="input-group">
+        <label>原文 URL（自动抓取）</label>
+        <input type="text" id="url" placeholder="https://example.com/article" value="">
+      </div>
+      <div class="input-group">
+        <label>或直接输入原文文本</label>
+        <textarea id="srcText">Transformers have revolutionized natural language processing. Unlike traditional RNNs that process text sequentially, transformers use a mechanism called self-attention, which allows them to weigh the importance of different words in a sentence simultaneously. This parallel processing capability not only dramatically accelerates training on modern hardware like GPUs and TPUs, but also enables the model to capture long-range dependencies that were previously out of reach for recurrent architectures. As a result, transformer-based models such as BERT and GPT have achieved state-of-the-art performance on a wide range of NLP benchmarks, from machine translation to question answering, marking a paradigm shift in how we approach language understanding.</textarea>
+        <div class="char-count" id="charCount">0 字符</div>
+      </div>
+      <button class="btn btn-primary" id="runBtn" onclick="runWorkflow()">🚀 启动工作流</button>
+        <button class="history-btn" onclick="toggleHistory()">📜 历史</button>
+      <button class="btn btn-ghost" onclick="resetAll()">重置</button>
+      <div style="margin-top:16px;font-size:12px;color:var(--muted);line-height:1.6;">
+        <p style="margin-bottom:6px;"><span class="pill blue">parallel()</span> 三代理并行评审</p>
+        <p style="margin-bottom:6px;"><span class="pill pink">agent()</span> 子代理独立会话</p>
+        <p><span class="pill purple">phase()</span> 全链路可追溯</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 中：工作流画布 -->
+  <div class="panel">
+    <div class="panel-header">⚡ 工作流编排可视化 <span style="margin-left:auto;font-size:12px;color:var(--muted);" id="phaseLabel">待启动</span></div>
+    <!-- §3.2 总体进度条 -->
+    <div class="progress-bar-container">
+      <span class="progress-label">进度</span>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <span class="progress-pct" id="progressPct">0%</span>
+    </div>
+    <div class="canvas">
+      <div class="canvas-inner" id="canvas">
+        <svg class="links" id="links"></svg>
+        <!-- 并行评审框 -->
+        <div class="parallel-box" style="left:200px;top:230px;width:420px;height:200px;">
+          <span class="box-label">parallel() · 并行评审</span>
+        </div>
+        <!-- 节点 -->
+        <div class="agent-node" id="n0" style="left:20px;top:30px;">
+          <div class="node-status"></div>
+          <div class="node-icon">🌐</div>
+          <div class="node-title">FireCrawl 抓取</div>
+          <div class="node-desc">清理导航/广告，输出 markdown 原文</div>
+          <div class="node-model">httpx</div>
+          <div class="node-duration"></div>
+        </div>
+        <div class="agent-node" id="n1" style="left:20px;top:140px;">
+          <div class="node-status"></div>
+          <div class="node-icon">✍️</div>
+          <div class="node-title">初步改写</div>
+          <div class="node-desc">翻译者子代理，生成初稿</div>
+          <div class="node-model" id="model-n1">--</div>
+          <div class="node-duration"></div>
+        </div>
+        <div class="agent-node parallel" id="n2" style="left:220px;top:250px;">
+          <div class="node-status"></div>
+          <div class="node-icon">🗣️</div>
+          <div class="node-title">语言评审 A</div>
+          <div class="node-desc">流畅性·地道性·翻译腔检测</div>
+          <div class="node-model" id="model-n2">--</div>
+          <div class="score">评分: --</div>
+          <div class="node-duration"></div>
+        </div>
+        <div class="agent-node parallel" id="n3" style="left:420px;top:250px;">
+          <div class="node-status"></div>
+          <div class="node-icon">🔍</div>
+          <div class="node-title">内容评审 B</div>
+          <div class="node-desc">准确性·逻辑性·信息完整性</div>
+          <div class="node-model" id="model-n3">--</div>
+          <div class="score">评分: --</div>
+          <div class="node-duration"></div>
+        </div>
+        <div class="agent-node parallel" id="n4" style="left:220px;top:350px;">
+          <div class="node-status"></div>
+          <div class="node-icon">🎨</div>
+          <div class="node-title">风格评审 C</div>
+          <div class="node-desc">风格统一·读者适配性</div>
+          <div class="node-model" id="model-n4">--</div>
+          <div class="score">评分: --</div>
+          <div class="node-duration"></div>
+        </div>
+        <div class="agent-node parallel" id="n4b" style="left:420px;top:350px;">
+          <div class="node-status"></div>
+          <div class="node-icon">🔗</div>
+          <div class="node-title">一致性评审 D</div>
+          <div class="node-desc">术语一致性·前后统一</div>
+          <div class="node-model" id="model-n4b">--</div>
+          <div class="score">评分: --</div>
+          <div class="node-duration"></div>
+        </div>
+        <div class="agent-node" id="n5" style="left:220px;top:470px;">
+          <div class="node-status"></div>
+          <div class="node-icon">🔧</div>
+          <div class="node-title">综合改进</div>
+          <div class="node-desc">融合三评审意见，系统性改进</div>
+          <div class="node-model" id="model-n5">--</div>
+          <div class="node-duration"></div>
+        </div>
+        <div class="agent-node" id="n6" style="left:220px;top:580px;">
+          <div class="node-status"></div>
+          <div class="node-icon">✨</div>
+          <div class="node-title">最后润色</div>
+          <div class="node-desc">术语/格式/语气一致性检查</div>
+          <div class="node-model" id="model-n6">--</div>
+          <div class="node-duration"></div>
+        </div>
+
+        <!-- 知识库可视化节点 -->
+        <div class="kb-node" id="n_kb1" style="left:240px;top:120px;">
+          <div class="kb-node-badge" id="kb1-badge"></div>
+          <div class="kb-node-icon">📚</div>
+          <div class="kb-node-title">知识库检索</div>
+          <div class="kb-node-desc">术语·译例·经验注入</div>
+        </div>
+        <div class="kb-node" id="n_kb2" style="left:420px;top:580px;">
+          <div class="kb-node-badge" id="kb2-badge"></div>
+          <div class="kb-node-icon">💾</div>
+          <div class="kb-node-title">知识库存储</div>
+          <div class="kb-node-desc">翻译记忆·术语·评审经验</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右：结果面板 — §4.10 Tab 分层 -->
+  <div class="panel">
+    <div class="panel-header">
+      📊 执行结果与轨迹
+      <span class="conn-status disconnected" id="connStatus">未连接</span>
+    </div>
+    <div class="tab-bar">
+      <div class="tab active" data-tab="final" onclick="switchTab('final')">最终结果</div>
+      <div class="tab" data-tab="review" onclick="switchTab('review')">评审详情</div>
+      <div class="tab" data-tab="trace" onclick="switchTab('trace')">执行轨迹</div>
+      <div class="tab" data-tab="kb" onclick="switchTab('kb')">📚 知识库 <span class="kb-badge" id="kbBadge" style="display:none"></span></div>
+    </div>
+    <!-- Tab 1: 最终结果 — §4.1 原文/译文对照 -->
+    <div class="tab-content active" id="tab-final">
+      <div class="empty-hint">点击「启动工作流」查看翻译结果</div>
+    </div>
+    <!-- Tab 2: 评审详情 — §4.2 评分卡 + §4.3 问题清单 -->
+    <div class="tab-content" id="tab-review">
+      <div class="empty-hint">评审详情将在工作流执行后显示</div>
+    </div>
+    <!-- Tab 3: 执行轨迹 — §3.4 阶段耗时 + 日志 -->
+    <div class="tab-content" id="tab-trace">
+      <div class="empty-hint">执行轨迹将在工作流执行后显示</div>
+    </div>
+    <!-- Tab 4: 知识库 — §4.11 -->
+    <div class="tab-content" id="tab-kb">
+      <div class="kb-toolbar">
+        <select id="kbTypeFilter" onchange="refreshKbList()" style="flex:0 0 120px">
+          <option value="">全部类型</option>
+          <option value="tm">翻译记忆</option>
+          <option value="tb">术语库</option>
+          <option value="ri">评审经验</option>
+        </select>
+        <input type="text" id="kbSearchInput" placeholder="搜索原文/译文/术语..." oninput="kbDebounceSearch()">
+        <button onclick="kbShowStats()">📊 统计</button>
+        <button onclick="kbExport()">📥 导出</button>
+        <button onclick="kbImport()">📤 导入</button>
+        <input type="file" id="kbImportFile" accept=".json" style="display:none" onchange="kbImportFileSelected(event)">
+        <button onclick="kbShowAddForm()">➕ 添加</button>
+      </div>
+      <div class="kb-stats" id="kbStats"></div>
+      <div class="kb-list" id="kbList">
+        <div class="kb-empty">知识库为空，执行翻译后会自动积累</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── 节点拓扑 ──────────────────────────────────────────
+const NODES = [
+  {id:'n0', name:'FireCrawl 抓取', next:['n1']},
+  {id:'n1', name:'初步改写', next:['n2','n3','n4','n4b']},
+  {id:'n2', name:'语言评审 A', next:['n5']},
+  {id:'n3', name:'内容评审 B', next:['n5']},
+  {id:'n4', name:'风格评审 C', next:['n5']},
+  {id:'n4b', name:'一致性评审 D', next:['n5']},
+  {id:'n5', name:'综合改进', next:['n6']},
+  {id:'n6', name:'最后润色', next:[]},
+];
+const LINKS = [
+  ['n0','n1'], ['n1','n2'], ['n1','n3'], ['n1','n4'],
+  ['n2','n5'], ['n3','n5'], ['n4','n5'], ['n1','n4b'], ['n4b','n5'], ['n5','n6'],
+];
+
+let running = false;
+let sourceText = '';       // 保存原文供对照展示
+let finalText = '';        // 保存最终译文
+let reviewData = {};       // 保存评审数据 {n2: {score, text, issues}, ...}
+let nodeStartTimes = {};   // §3.4 节点开始时间
+let nodeDurations = {};    // §3.4 节点耗时
+  // 重置知识库节点
+  for (const nid of ['n_kb1', 'n_kb2']) {
+    const el = document.getElementById(nid);
+    if (el) { el.classList.remove('active', 'done'); }
+  }
+  for (const bid of ['kb1-badge', 'kb2-badge']) {
+    const el = document.getElementById(bid);
+    if (el) { el.classList.remove('show'); el.textContent = ''; }
+  }
+  for (const lid of ['kb-link-1', 'kb-link-2', 'kb-link-3']) {
+    const el = document.getElementById(lid);
+    if (el) { el.classList.remove('active', 'done'); }
+  }
+let modelInfo = {main: '--', review: '--'}; // 模型信息
+
+// ── 画布连线 ──────────────────────────────────────────
+function drawLinks() {
+  const svg = document.getElementById('links');
+  const canvas = document.getElementById('canvas');
+  svg.setAttribute('width', canvas.scrollWidth);
+  svg.setAttribute('height', canvas.scrollHeight);
+  svg.innerHTML = '';
+  const c = canvas.getBoundingClientRect();  // 画布坐标基准
+  // 知识库连线（虚线）
+  const kbLinks = [
+    {from: 'n0', to: 'n_kb1', id: 'kb-link-1'},
+    {from: 'n_kb1', to: 'n1', id: 'kb-link-2'},
+    {from: 'n6', to: 'n_kb2', id: 'kb-link-3'},
+  ];
+  for (const kl of kbLinks) {
+    const fromEl = document.getElementById(kl.from);
+    const toEl = document.getElementById(kl.to);
+    if (!fromEl || !toEl) continue;
+    const fc = fromEl.getBoundingClientRect();
+    const tc = toEl.getBoundingClientRect();
+    const x1 = fc.left + fc.width/2 - c.left, y1 = fc.top + fc.height/2 - c.top;
+    const x2 = tc.left + tc.width/2 - c.left, y2 = tc.top + tc.height/2 - c.top;
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', `M${x1},${y1} C${x1},${(y1+y2)/2} ${x2},${(y1+y2)/2} ${x2},${y2}`);
+    path.setAttribute('class', 'kb-link');
+    path.setAttribute('id', kl.id);
+    svg.appendChild(path);
+  }
+  LINKS.forEach(([from, to]) => {
+    const a = document.getElementById(from).getBoundingClientRect();
+    const b = document.getElementById(to).getBoundingClientRect();
+    const x1 = a.right - c.left, y1 = a.top + a.height/2 - c.top;
+    const x2 = b.left - c.left, y2 = b.top + b.height/2 - c.top;
+    const mx = (x1 + x2) / 2;
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`);
+    path.setAttribute('class', 'link-line');
+    path.setAttribute('data-link', `${from}-${to}`);
+    svg.appendChild(path);
+  });
+}
+
+function setNodeState(id, state) {
+  const el = document.getElementById(id);
+  el.classList.remove('active', 'done');
+  if (state) el.classList.add(state);
+}
+
+function setLinkState(from, to, state) {
+  const p = document.querySelector(`[data-link="${from}-${to}"]`);
+  if (!p) return;
+  p.classList.remove('active', 'done');
+  if (state) p.classList.add(state);
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ── Tab 切换（§4.10）──────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-bar .tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelector(`.tab-bar .tab[data-tab="${name}"]`).classList.add('active');
+  document.getElementById(`tab-${name}`).classList.add('active');
+  if (name === 'kb') refreshKbList();
+}
+
+// ── 连接状态（§4.8）──────────────────────────────────
+function setConnStatus(status, text) {
+  const el = document.getElementById('connStatus');
+  el.className = 'conn-status ' + status;
+  el.textContent = text;
+}
+
+// ── 进度条（§3.2）────────────────────────────────────
+function setProgress(percent) {
+  document.getElementById('progressFill').style.width = percent + '%';
+  document.getElementById('progressPct').textContent = percent + '%';
+}
+
+// ── 日志 ─────────────────────────────────────────────
+function addLog(text, type='info') {
+  const body = document.getElementById('tab-trace');
+  if (body.querySelector('.empty-hint')) body.innerHTML = '';
+  const ts = new Date().toLocaleTimeString('en-US', {hour12:false});
+  const div = document.createElement('div');
+  div.className = 'log-line';
+  div.innerHTML = `<span class="ts">[${ts}]</span> <span class="${type}">${text}</span>`;
+  body.appendChild(div);
+  body.scrollTop = body.scrollHeight;
+}
+
+// ── 打字机效果 ───────────────────────────────────────
+async function typeText(container, text, speed=15) {
+  container.classList.add('typing');
+  container.textContent = '';
+  for (let i = 0; i < text.length; i++) {
+    container.textContent += text[i];
+    if (i % 3 === 0) container.parentElement.scrollTop = 1e9;
+    await sleep(speed);
+  }
+  container.classList.remove('typing');
+}
+
+// ── 连线状态 ─────────────────────────────────────────
+function activateIncomingLinks(node) {
+  LINKS.forEach(([from, to]) => { if (to === node) setLinkState(from, to, 'active'); });
+}
+function completeIncomingLinks(node) {
+  LINKS.forEach(([from, to]) => { if (to === node) setLinkState(from, to, 'done'); });
+}
+
+// ── 节点耗时（§3.4）──────────────────────────────────
+function setNodeDuration(node, seconds) {
+  const el = document.getElementById(node);
+  if (el) {
+    const dur = el.querySelector('.node-duration');
+    if (dur) dur.textContent = seconds + 's';
+  }
+}
+
+// ── 评分卡渲染（§4.2）────────────────────────────────
+function renderScoreCard() {
+  const body = document.getElementById('tab-review');
+  body.innerHTML = '';
+  if (Object.keys(reviewData).length === 0) {
+    body.innerHTML = '<div class="empty-hint">评审详情将在工作流执行后显示</div>';
+    return;
+  }
+  const dims = [
+    {key: 'n2', name: '语言流畅性', color: 'var(--accent)'},
+    {key: 'n3', name: '内容准确性', color: 'var(--green)'},
+    {key: 'n4', name: '风格一致性', color: 'var(--yellow)'},
+    {key: 'n4b', name: '术语一致性', color: 'var(--purple)'},
+  ];
+  // 评分卡
+  let html = '<div class="score-card"><div class="card-title">📊 多维度评分</div>';
+  let totalScore = 0, count = 0;
+  dims.forEach(d => {
+    const rd = reviewData[d.key];
+    if (!rd) return;
+    const score = parseFloat(rd.score);
+    totalScore += score; count++;
+    const pct = score * 10;
+    html += `<div class="score-row">
+      <span class="dim-name">${d.name}</span>
+      <div class="dim-bar"><div class="dim-fill" style="width:0%;background:${d.color}"></div></div>
+      <span class="dim-val">${rd.score}</span>
+    </div>`;
+  });
+  const overall = count > 0 ? (totalScore / count).toFixed(1) : '--';
+  html += `<div class="overall"><div class="overall-val">${overall}</div><div class="overall-label">综合评分（满分 10）</div></div></div>`;
+  body.innerHTML = html;
+  // 动画填充
+  setTimeout(() => {
+    body.querySelectorAll('.dim-fill').forEach((el, i) => {
+      const rd = reviewData[dims[i].key];
+      if (rd) el.style.width = (parseFloat(rd.score) * 10) + '%';
+    });
+  }, 200);
+  // 问题清单（§4.3）
+  const issueTags = {n2: 'lang', n3: 'content', n4: 'style', n4b: 'consistency'};
+  const tagNames = {n2: '语言', n3: '内容', n4: '风格', n4b: '一致性'};
+  let issuesHtml = '<div class="result-section"><h4>📋 审校问题清单</h4>';
+  let hasIssues = false;
+  dims.forEach(d => {
+    const rd = reviewData[d.key];
+    if (!rd || !rd.issues || rd.issues.length === 0) return;
+    rd.issues.forEach(issue => {
+      hasIssues = true;
+      issuesHtml += `<div class="issue-item">
+        <span class="issue-tag ${issueTags[d.key]}">${tagNames[d.key]}</span>
+        <div class="issue-text">${issue.text}</div>
+        ${issue.suggestion ? `<div class="issue-suggestion">💡 ${issue.suggestion}</div>` : ''}
+      </div>`;
+    });
+  });
+  if (!hasIssues) issuesHtml += '<div class="empty-hint">暂无结构化问题</div>';
+  issuesHtml += '</div>';
+  body.innerHTML += issuesHtml;
+}
+
+// ── 导出结果（§4.5）──────────────────────────────────
+function exportResult(fmt) {
+  if (!finalText) { alert('暂无可导出的翻译结果'); return; }
+  let content_str, mime, ext;
+  if (fmt === 'md') {
+    content_str = '# 翻译结果\n\n## 原文\n\n' + (sourceText || '') + '\n\n## 译文\n\n' + finalText;
+    mime = 'text/markdown'; ext = 'md';
+  } else if (fmt === 'docx') {
+    // 生成简单 Word 兼容的 HTML 格式（可用 Word 打开）
+    content_str = '<html><head><meta charset="utf-8"></head><body>' +
+      '<h1>翻译结果</h1><h2>原文</h2><pre>' + (sourceText || '').replace(/</g,'&lt;') + '</pre>' +
+      '<h2>译文</h2><pre>' + finalText.replace(/</g,'&lt;') + '</pre></body></html>';
+    mime = 'application/vnd.ms-word'; ext = 'doc';
+  } else {
+    content_str = '=== 原文 ===\n\n' + (sourceText || '') + '\n\n=== 译文 ===\n\n' + finalText;
+    mime = 'text/plain'; ext = 'txt';
+  }
+  const blob = new Blob([content_str], {type: mime + ';charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'translation-result.' + ext;
+  a.click(); URL.revokeObjectURL(url);
+}
+
+// ── 原文/译文对照（§4.1）─────────────────────────────
+function renderComparePanel() {
+  const body = document.getElementById('tab-final');
+  if (!sourceText && !finalText) {
+    body.innerHTML = '<div class="empty-hint">点击「启动工作流」查看翻译结果</div>';
+    return;
+  }
+  // §4.5 导出按钮
+  const exportBar = document.createElement('div');
+  exportBar.style.cssText = 'display:flex;gap:8px;margin-top:12px;';
+  exportBar.innerHTML = `
+    <button class="btn-ghost" onclick="exportResult('md')" style="font-size:12px;padding:6px 14px;">📄 导出 Markdown</button>
+    <button class="btn-ghost" onclick="exportResult('docx')" style="font-size:12px;padding:6px 14px;">📝 导出 Word</button>
+    <button class="btn-ghost" onclick="exportResult('txt')" style="font-size:12px;padding:6px 14px;">📋 导出纯文本</button>
+  `;
+  body.appendChild(exportBar);
+  body.innerHTML += `
+    <div class="compare-panel">
+      <div class="compare-col">
+        <div class="compare-label">原文</div>
+        <div class="compare-box">${escapeHtml(sourceText)}</div>
+      </div>
+      <div class="compare-col">
+        <div class="compare-label">译文 <span class="edit-toggle" onclick="toggleEdit()" id="editToggle">✏️ 编辑</span></div>
+        <div class="compare-box" id="finalCompareBox">${escapeHtml(finalText)}</div>
+      </div>
+    </div>`;
+}
+function escapeHtml(text) {
+  return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+
+// ── 阶段耗时表（§3.4 §4.4）──────────────────────────
+function renderStageTable(stageTimes) {
+  const body = document.getElementById('tab-trace');
+  const stages = [
+    {key: 'n0', name: 'Phase 1 · 内容抓取'},
+    {key: 'n1', name: 'Phase 2 · 初步改写'},
+    {key: 'n2_n3_n4', name: 'Phase 3 · 并行评审'},
+    {key: 'n5', name: 'Phase 4 · 综合改进'},
+    {key: 'n6', name: 'Phase 5 · 最后润色'},
+  ];
+  let html = '<div class="result-section"><h4>⏱️ 阶段耗时明细</h4><table class="stage-table"><tr><th>阶段</th><th>耗时</th></tr>';
+  let total = 0;
+  stages.forEach(s => {
+    const t = stageTimes[s.key];
+    if (t) { total += t; html += `<tr><td class="stage-name">${s.name}</td><td class="stage-time">${t}s</td></tr>`; }
+  });
+  html += `<tr><td class="stage-name" style="font-weight:600">总计</td><td class="stage-time" style="font-weight:600">${total.toFixed(1)}s</td></tr>`;
+  html += '</table></div>';
+  // 在日志前面插入耗时表
+  const logLines = body.querySelectorAll('.log-line');
+  const logHtml = Array.from(logLines).map(l => l.outerHTML).join('');
+  body.innerHTML = html + (logHtml ? `<div class="result-section"><h4>📝 执行日志</h4>${logHtml}</div>` : '');
+}
+
+// ── SSE 事件处理 ─────────────────────────────────────
+function handleSSE(msg) {
+  const {event, data} = msg;
+  switch (event) {
+    case 'phase':
+      document.getElementById('phaseLabel').textContent = data.label;
+      break;
+    case 'progress':  // §3.2
+      setProgress(data.percent);
+      break;
+    case 'retry':  // §3.3 重试/回环
+      addLog(`🔄 评分 ${data.overall}/100 未达标，启动第 ${data.count}/${data.max} 次重译`, 'info');
+      // 重置翻译和评审节点状态，准备回环
+      ['n1','n2','n3','n4','n4b'].forEach(nid => {
+        const el = document.getElementById(nid);
+        if (el) { el.classList.remove('done'); } 
+      });
+      break;
+    case 'node_active':
+      setNodeState(data.node, 'active');
+      activateIncomingLinks(data.node);
+      nodeStartTimes[data.node] = data.ts || Date.now();
+      break;
+    case 'node_done':
+      setNodeState(data.node, 'done');
+      completeIncomingLinks(data.node);
+      // §3.4 计算耗时
+      if (nodeStartTimes[data.node]) {
+        const dur = ((data.ts || Date.now()) - nodeStartTimes[data.node]) / 1000;
+        nodeDurations[data.node] = Math.round(dur * 10) / 10;
+        setNodeDuration(data.node, nodeDurations[data.node]);
+      }
+      break;
+    case 'result': {
+      // §4.1 保存原文和最终译文
+      if (data.source) sourceText = data.source;
+      if (data.node === 'n6') {
+        finalText = data.text;
+        renderComparePanel();
+        // 在对照面板下方追加最终译文
+        const body = document.getElementById('tab-final');
+        const sec = document.createElement('div');
+        sec.className = 'result-section';
+        sec.innerHTML = `<h4>${data.title}</h4><div class="result-box" id="rv-${data.node}"></div>`;
+        body.appendChild(sec);
+        typeText(document.getElementById(`rv-${data.node}`), data.text, 4);
+      } else if (data.node === 'n1') {
+        // 初稿也展示在最终结果 Tab
+        const body = document.getElementById('tab-final');
+        if (body.querySelector('.empty-hint')) body.innerHTML = '';
+        const sec = document.createElement('div');
+        sec.className = 'result-section';
+        sec.innerHTML = `<h4>${data.title}</h4><div class="result-box" id="rv-${data.node}"></div>`;
+        body.appendChild(sec);
+        typeText(document.getElementById(`rv-${data.node}`), data.text, 8);
+      } else {
+        // 其他结果展示在执行轨迹 Tab
+        const body = document.getElementById('tab-trace');
+        if (body.querySelector('.empty-hint')) body.innerHTML = '';
+        const sec = document.createElement('div');
+        sec.className = 'result-section';
+        sec.innerHTML = `<h4>${data.title}</h4><div class="result-box" id="rv-${data.node}"></div>`;
+        body.appendChild(sec);
+        typeText(document.getElementById(`rv-${data.node}`), data.text, 8);
+      }
+      break;
+    }
+    case 'review_result': {
+      // §4.2 §4.3 保存评审数据
+      reviewData[data.node] = {score: data.score, text: data.text, issues: data.issues || []};
+      // 评分卡 & 问题清单渲染
+      renderScoreCard();
+      // 节点评分标签
+      const nd = document.getElementById(data.node);
+      if (nd && nd.querySelector('.score')) nd.querySelector('.score').textContent = `评分: ${data.score}/10`;
+      // 评审详情 Tab 追加完整文本
+      const body = document.getElementById('tab-review');
+      const sec = document.createElement('div');
+      sec.className = 'result-section';
+      sec.innerHTML = `<h4>${data.title} · 完整输出</h4><div class="result-box" id="rv-${data.node}"></div>`;
+      body.appendChild(sec);
+      typeText(document.getElementById(`rv-${data.node}`), data.text, 6);
+      break;
+    }
+    case 'log':
+      addLog(data.text, data.type || 'info');
+      break;
+    case 'complete':
+      document.getElementById('phaseLabel').textContent = '✅ 工作流执行完毕';
+      // §3.4 §4.4 渲染阶段耗时表
+      if (data.stage_times) renderStageTable(data.stage_times);
+      setConnStatus('disconnected', '已完成');
+      saveToHistory(data);
+      break;
+    case 'kb_retrieve': {
+      const kbNode = document.getElementById('n_kb1');
+      const kbBadge = document.getElementById('kb1-badge');
+      const total = data.total || 0;
+      kbNode.classList.add('active');
+      // 激活连线
+      const lk1 = document.getElementById('kb-link-1');
+      const lk2 = document.getElementById('kb-link-2');
+      if (lk1) lk1.classList.add('active');
+      if (lk2) lk2.classList.add('active');
+      setTimeout(() => {
+        kbNode.classList.remove('active');
+        kbNode.classList.add('done');
+        if (lk1) { lk1.classList.remove('active'); lk1.classList.add('done'); }
+        if (lk2) { lk2.classList.remove('active'); lk2.classList.add('done'); }
+        if (total > 0) {
+          kbBadge.textContent = total;
+          kbBadge.classList.add('show');
+        }
+      }, 800);
+      // 在结果区展示检索详情
+      if (total > 0) {
+        let kbHtml = '<div class="kb-retrieve-detail" style="margin:8px 0;padding:8px;border-left:3px solid #8b5cf6;background:rgba(139,92,246,0.05);font-size:12px">';
+        kbHtml += `<b style="color:#a78bfa">📚 知识库检索</b> — 共 ${total} 条知识注入翻译<br>`;
+        if (data.terms_count > 0) {
+          kbHtml += `<span style="color:#7c6f9e">术语 ${data.terms_count} 条:</span> `;
+          kbHtml += (data.terms_sample || []).map(t => `${t.source}→${t.target}`).join(', ') + '<br>';
+        }
+        if (data.examples_count > 0) {
+          kbHtml += `<span style="color:#7c6f9e">参考译例 ${data.examples_count} 条</span><br>`;
+        }
+        if (data.insights_count > 0) {
+          kbHtml += `<span style="color:#7c6f9e">评审经验 ${data.insights_count} 条:</span> `;
+          kbHtml += (data.insights_sample || []).join('; ') + '<br>';
+        }
+        kbHtml += '</div>';
+        addLog(kbHtml.replace(/<br>/g, ' '), 'info');
+      }
+      break;
+    }
+    case 'kb_update': {
+      const added = (data.tm_added || 0) + (data.tb_added || 0) + (data.ri_added || 0);
+      // 激活知识库存储节点
+      const kbStoreNode = document.getElementById('n_kb2');
+      const kbStoreBadge = document.getElementById('kb2-badge');
+      const lk3 = document.getElementById('kb-link-3');
+      if (added > 0) {
+        kbStoreNode.classList.add('active');
+        if (lk3) lk3.classList.add('active');
+        setTimeout(() => {
+          kbStoreNode.classList.remove('active');
+          kbStoreNode.classList.add('done');
+          if (lk3) { lk3.classList.remove('active'); lk3.classList.add('done'); }
+          kbStoreBadge.textContent = '+' + added;
+          kbStoreBadge.classList.add('show');
+        }, 800);
+      }
+      if (added > 0) {
+        showKbBadge(added);
+        addLog(`知识库更新: +${data.tm_added || 0} 翻译记忆, +${data.tb_added || 0} 术语, +${data.ri_added || 0} 评审经验`, 'ok');
+        if (document.querySelector('.tab-bar .tab[data-tab="kb"]').classList.contains('active')) {
+          refreshKbList();
+        }
+      }
+      break;
+    }
+  }
+}
+
+// ── 主执行函数（含 §4.8 SSE 重连）────────────────────
+async function runWorkflow() {
+  if (running) return;
+  running = true;
+  document.getElementById('runBtn').disabled = true;
+  // 清空状态
+  sourceText = ''; finalText = ''; reviewData = {}; nodeDurations = {};
+  document.getElementById('tab-final').innerHTML = '<div class="empty-hint">等待翻译结果...</div>';
+  document.getElementById('tab-review').innerHTML = '<div class="empty-hint">等待评审结果...</div>';
+  document.getElementById('tab-trace').innerHTML = '';
+  setProgress(0);
+  resetNodes();
+  drawLinks();
+  switchTab('final');
+
+  // 收集输入
+  const url = document.getElementById('url').value.trim();
+  const text = document.getElementById('srcText').value.trim();
+  const source_lang = document.getElementById('sourceLang').value;
+  const target_lang = document.getElementById('targetLang').value;
+  const style = document.getElementById('styleSelect').value;
+  const domain = document.getElementById('domainInput').value.trim();
+
+  // 获取模型信息
+  try {
+    const st = await fetch('/api/status');
+    const stj = await st.json();
+    modelInfo = {main: stj.model_main, review: stj.model_review};
+    // 在节点上显示模型标签
+    ['n1','n5','n6'].forEach(n => { const el = document.getElementById('model-'+n); if (el) el.textContent = modelInfo.main; });
+    ['n2','n3','n4','n4b'].forEach(n => { const el = document.getElementById('model-'+n); if (el) el.textContent = modelInfo.review; });
+  } catch(e) {}
+
+  // SSE 请求 + §4.8 重连逻辑
+  let retryCount = 0;
+  const maxRetries = 3;
+  const backoff = [1000, 2000, 4000, 8000];
+
+  async function attemptFetch() {
+    setConnStatus('connecting', '连接中...');
+    const resp = await fetch('/api/run', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({url, text, source_lang, target_lang, style, domain, glossary: collectGlossary()})
+    });
+    if (!resp.ok) { addLog(`HTTP ${resp.status}`, 'info'); return false; }
+
+    setConnStatus('connected', '已连接');
+    retryCount = 0; // 连接成功，重置重试计数
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, {stream: true});
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          try { handleSSE(JSON.parse(line.slice(6))); } catch(e) {}
+        }
+      }
+    }
+    return true;
+  }
+
+  try {
+    await attemptFetch();
+  } catch(e) {
+    // §4.8 指数退避重连
+    while (retryCount < maxRetries) {
+      setConnStatus('reconnecting', `重连中(${retryCount+1}/${maxRetries})`);
+      addLog(`连接断开: ${e.message}，${backoff[retryCount]/1000}s 后重试...`, 'info');
+      await sleep(backoff[retryCount]);
+      retryCount++;
+      try {
+        await attemptFetch();
+        break;
+      } catch(e2) {
+        e = e2;
+        if (retryCount >= maxRetries) {
+          setConnStatus('disconnected', '连接失败');
+          addLog(`重连失败，已达到最大重试次数 (${maxRetries})`, 'info');
+        }
+      }
+    }
+  }
+  running = false;
+  document.getElementById('runBtn').disabled = false;
+}
+
+// ── 重置 ─────────────────────────────────────────────
+function resetNodes() {
+  NODES.forEach(n => {
+    setNodeState(n.id, null);
+    const el = document.getElementById(n.id);
+    const sc = el.querySelector('.score');
+    if (sc) sc.textContent = '评分: --';
+    const dur = el.querySelector('.node-duration');
+    if (dur) dur.textContent = '';
+  });
+  document.querySelectorAll('.link-line').forEach(l => l.classList.remove('active','done'));
+}
+
+function resetAll() {
+  if (running) return;
+  resetNodes();
+  sourceText = ''; finalText = ''; reviewData = {}; nodeDurations = {};
+  document.getElementById('tab-final').innerHTML = '<div class="empty-hint">点击「启动工作流」查看翻译结果</div>';
+  document.getElementById('tab-review').innerHTML = '<div class="empty-hint">评审详情将在工作流执行后显示</div>';
+  document.getElementById('tab-trace').innerHTML = '<div class="empty-hint">执行轨迹将在工作流执行后显示</div>';
+  document.getElementById('phaseLabel').textContent = '待启动';
+  setProgress(0);
+  setConnStatus('disconnected', '未连接');
+  switchTab('final');
+}
+
+// ── 字符计数（§2.6）──────────────────────────────────
+function updateCharCount() {
+  const text = document.getElementById('srcText').value;
+  document.getElementById('charCount').textContent = `${text.length} 字符`;
+}
+
+// ── 文件上传（§2.4）──────────────────────────────────
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const fileLoaded = document.getElementById('fileLoaded');
+
+// 拖拽事件
+dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+dropzone.addEventListener('dragleave', () => { dropzone.classList.remove('dragover'); });
+dropzone.addEventListener('drop', (e) => {
+  e.preventDefault(); dropzone.classList.remove('dragover');
+  if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+});
+
+// 文件选择事件
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files.length > 0) handleFile(e.target.files[0]);
+});
+
+// 处理上传文件
+async function handleFile(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  fileLoaded.style.display = 'none';
+
+  if (ext === 'txt' || ext === 'md') {
+    // 纯文本文件，浏览器直接读取
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      document.getElementById('srcText').value = e.target.result;
+      updateCharCount();
+      fileLoaded.textContent = '✅ 已加载: ' + file.name + ' (' + file.size + ' bytes)';
+      fileLoaded.style.display = 'block';
+    };
+    reader.readAsText(file, 'UTF-8');
+  } else if (ext === 'docx') {
+    // Word 文件，发送到后端解析
+    const formData = new FormData();
+    formData.append('file', file);
+    try {
+      const resp = await fetch('/api/upload', { method: 'POST', body: formData });
+      const result = await resp.json();
+      if (result.error) {
+        fileLoaded.textContent = '❌ 解析失败: ' + result.error;
+        fileLoaded.style.color = 'var(--red)';
+      } else {
+        document.getElementById('srcText').value = result.text;
+        updateCharCount();
+        fileLoaded.textContent = '✅ 已加载: ' + result.filename + ' (' + result.chars + ' 字符)';
+        fileLoaded.style.color = 'var(--green)';
+      }
+      fileLoaded.style.display = 'block';
+    } catch(e) {
+      fileLoaded.textContent = '❌ 上传失败: ' + e.message;
+      fileLoaded.style.color = 'var(--red)';
+      fileLoaded.style.display = 'block';
+    }
+  } else if (ext === 'pdf') {
+    // PDF 文件，发送到后端解析
+    const formData = new FormData();
+    formData.append('file', file);
+    try {
+      const resp = await fetch('/api/upload', { method: 'POST', body: formData });
+      const result = await resp.json();
+      if (result.error) {
+        fileLoaded.textContent = '❌ 解析失败: ' + result.error;
+        fileLoaded.style.color = 'var(--red)';
+      } else {
+        document.getElementById('srcText').value = result.text;
+        updateCharCount();
+        fileLoaded.textContent = '✅ 已加载: ' + result.filename + ' (' + result.chars + ' 字符)';
+        fileLoaded.style.color = 'var(--green)';
+      }
+      fileLoaded.style.display = 'block';
+    } catch(e) {
+      fileLoaded.textContent = '❌ 上传失败: ' + e.message;
+      fileLoaded.style.color = 'var(--red)';
+      fileLoaded.style.display = 'block';
+    }
+  } else {
+    fileLoaded.textContent = '❌ 不支持的格式，请上传 .txt / .md / .docx / .pdf';
+    fileLoaded.style.color = 'var(--red)';
+    fileLoaded.style.display = 'block';
+  }
+}
+
+// ── 术语表面板（§2.6）──────────────────────────────────
+function toggleGlossary() {
+  const body = document.getElementById('glossaryBody');
+  const arrow = document.getElementById('glossaryArrow');
+  body.classList.toggle('open');
+  arrow.textContent = body.classList.contains('open') ? '▼' : '▶';
+}
+function addGlossaryRow(term='', translation='', note='') {
+  const tbody = document.getElementById('glossaryRows');
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td><input type="text" placeholder="原文术语" value="${term}"></td>
+    <td><input type="text" placeholder="翻译" value="${translation}"></td>
+    <td><input type="text" placeholder="备注" value="${note}"></td>
+    <td><span class="glossary-del" onclick="this.closest('tr').remove()">✕</span></td>`;
+  tbody.appendChild(tr);
+}
+function collectGlossary() {
+  const rows = document.querySelectorAll('#glossaryRows tr');
+  const glossary = [];
+  rows.forEach(tr => {
+    const inputs = tr.querySelectorAll('input');
+    if (inputs[0].value.trim()) {
+      glossary.push({term: inputs[0].value.trim(), translation: inputs[1].value.trim(), note: inputs[2].value.trim()});
+    }
+  });
+  return glossary;
+}
+
+// ── 任务历史（§3.5）──────────────────────────────────
+function toggleHistory() {
+  const panel = document.getElementById('historyPanel');
+  panel.classList.toggle('open');
+  if (panel.classList.contains('open')) renderHistory();
+}
+function saveToHistory(completeData) {
+  const text = document.getElementById('srcText').value.trim();
+  if (!text && !sourceText) return;
+  const tasks = JSON.parse(localStorage.getItem('translate_history') || '[]');
+  tasks.unshift({
+    id: Date.now(),
+    preview: (text || sourceText || '').slice(0, 40),
+    source_lang: document.getElementById('sourceLang').value,
+    target_lang: document.getElementById('targetLang').value,
+    style: document.getElementById('styleSelect').value,
+    score: completeData.retries !== undefined ? '完成' : '',
+    elapsed: completeData.elapsed || 0,
+    retries: completeData.retries || 0,
+    finalText: finalText,
+    sourceText: sourceText,
+    ts: new Date().toLocaleString('zh-CN', {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})
+  });
+  if (tasks.length > 20) tasks.length = 20;
+  localStorage.setItem('translate_history', JSON.stringify(tasks));
+}
+function renderHistory() {
+  const tasks = JSON.parse(localStorage.getItem('translate_history') || '[]');
+  const list = document.getElementById('historyList');
+  if (tasks.length === 0) { list.innerHTML = '<div class="history-empty">暂无历史任务</div>'; return; }
+  list.innerHTML = tasks.map(t => `
+    <div class="history-item" onclick="loadHistory(${t.id})">
+      <div class="hi-title">${t.preview}...</div>
+      <div class="hi-meta">
+        <span>${t.source_lang}→${t.target_lang}</span>
+        <span>${t.style}</span>
+        <span>${t.elapsed}s</span>
+        <span>${t.ts}</span>
+        <span class="hi-del" onclick="event.stopPropagation();deleteHistory(${t.id})">✕</span>
+      </div>
+    </div>`).join('');
+}
+function loadHistory(id) {
+  const tasks = JSON.parse(localStorage.getItem('translate_history') || '[]');
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+  sourceText = t.sourceText || '';
+  finalText = t.finalText || '';
+  reviewData = {};
+  renderComparePanel();
+  switchTab('final');
+  document.getElementById('historyPanel').classList.remove('open');
+  addLog('已加载历史任务', 'info');
+}
+function deleteHistory(id) {
+  let tasks = JSON.parse(localStorage.getItem('translate_history') || '[]');
+  tasks = tasks.filter(x => x.id !== id);
+  localStorage.setItem('translate_history', JSON.stringify(tasks));
+  renderHistory();
+}
+
+// ── 可编辑译文（§4.6）──────────────────────────────────
+let editMode = false;
+function toggleEdit() {
+  editMode = !editMode;
+  const box = document.getElementById('finalCompareBox');
+  const toggle = document.getElementById('editToggle');
+  if (editMode) {
+    toggle.textContent = '💾 保存';
+    box.classList.add('editable');
+    box.innerHTML = `<textarea id="editArea" oninput="finalText=this.value">${finalText}</textarea>`;
+  } else {
+    toggle.textContent = '✏️ 编辑';
+    box.classList.remove('editable');
+    box.innerHTML = escapeHtml(finalText);
+    addLog('译文已更新', 'ok');
+  }
+}
+
+// ── 初始化 ───────────────────────────────────────────
+window.addEventListener('load', () => {
+  drawLinks();
+  updateCharCount();
+  document.getElementById('srcText').addEventListener('input', updateCharCount);
+});
+window.addEventListener('resize', () => { drawLinks(); });
+// ── 知识库（§4.11）──────────────────────────────────
+let kbSearchTimer = null;
+
+function showKbBadge(count) {
+  const badge = document.getElementById('kbBadge');
+  badge.textContent = `+${count}`;
+  badge.style.display = 'inline-block';
+}
+
+function kbDebounceSearch() {
+  clearTimeout(kbSearchTimer);
+  kbSearchTimer = setTimeout(refreshKbList, 300);
+}
+
+async function refreshKbList() {
+  const kbType = document.getElementById('kbTypeFilter').value;
+  const keyword = document.getElementById('kbSearchInput').value.trim();
+  const listEl = document.getElementById('kbList');
+  listEl.innerHTML = '<div class="kb-empty">加载中...</div>';
+  try {
+    const params = new URLSearchParams();
+    if (kbType) params.set('kb_type', kbType);
+    if (keyword) params.set('keyword', keyword);
+    const resp = await fetch('/api/kb?' + params.toString());
+    const items = await resp.json();
+    if (items.length === 0) {
+      listEl.innerHTML = '<div class="kb-empty">知识库为空，执行翻译后会自动积累</div>';
+      return;
+    }
+    listEl.innerHTML = items.map(item => renderKbItem(item)).join('');
+  } catch(e) {
+    listEl.innerHTML = '<div class="kb-empty">加载失败: ' + escapeHtml(e.message) + '</div>';
+  }
+}
+
+function renderKbItem(item) {
+  const t = item.kb_type || item.type || 'tb';
+  const typeLabels = {tm: '翻译记忆', tb: '术语', ri: '评审经验'};
+  let html = `<div class="kb-item"><span class="kb-type-tag ${t}">${typeLabels[t] || t}</span>`;
+  if (t === 'tm') {
+    html += `<span class="kb-source">${escapeHtml(item.source_text || '')}</span> → <span class="kb-target">${escapeHtml(item.target_text || '')}</span>`;
+    if (item.domain) html += `<span class="kb-domain">${escapeHtml(item.domain)}</span>`;
+    if (item.score) html += `<span class="kb-confidence">评分:${item.score}</span>`;
+  } else if (t === 'tb') {
+    html += `<span class="kb-source">${escapeHtml(item.source_term || '')}</span> → <span class="kb-target">${escapeHtml(item.target_term || '')}</span>`;
+    if (item.domain) html += `<span class="kb-domain">${escapeHtml(item.domain)}</span>`;
+    const conf = item.confidence || 0;
+    html += `<span class="kb-confidence ${conf >= 1.0 ? 'confirmed' : ''}">${conf >= 1.0 ? '✓已确认' : '待确认'}</span>`;
+    if (conf < 1.0) html += `<button onclick="kbConfirmTerm('${item.id}')">确认</button>`;
+  } else if (t === 'ri') {
+    html += `<span class="kb-source">${escapeHtml(item.pattern || '')}</span>`;
+    if (item.dimension) html += `<span class="kb-domain">${escapeHtml(item.dimension)}</span>`;
+    if (item.occurrence_count) html += `<span class="kb-confidence">×${item.occurrence_count}</span>`;
+  }
+  html += `<button onclick="kbEdit('${item.id}')">编辑</button>`;
+  html += `<button class="del" onclick="kbDelete('${item.id}')">删除</button>`;
+  html += '</div>';
+  return html;
+}
+
+async function kbConfirmTerm(id) {
+  try {
+    await fetch('/api/kb/' + id, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({confidence: 1.0})});
+    refreshKbList();
+  } catch(e) { alert('确认失败: ' + e.message); }
+}
+
+async function kbDelete(id) {
+  if (!confirm('确定删除这条知识库条目？')) return;
+  try {
+    await fetch('/api/kb/' + id, {method: 'DELETE'});
+    refreshKbList();
+  } catch(e) { alert('删除失败: ' + e.message); }
+}
+
+function kbEdit(id) {
+  const itemEl = document.querySelector(`[onclick="kbEdit('${id}')"]`).parentElement;
+  const text = itemEl.querySelector('.kb-source').textContent;
+  const targetEl = itemEl.querySelector('.kb-target');
+  const target = targetEl ? targetEl.textContent : '';
+  itemEl.innerHTML = `<input type="text" id="editSrc_${id}" value="${text}" style="flex:1;min-height:30px">
+    <input type="text" id="editTgt_${id}" value="${target}" style="flex:1;min-height:30px">
+    <button onclick="kbSaveEdit('${id}')">保存</button>
+    <button class="del" onclick="refreshKbList()">取消</button>`;
+}
+
+async function kbSaveEdit(id) {
+  const src = document.getElementById('editSrc_' + id).value;
+  const tgt = document.getElementById('editTgt_' + id).value;
+  try {
+    const resp = await fetch('/api/kb');
+    const items = await resp.json();
+    const item = items.find(i => i.id === id);
+    const updates = {};
+    if (item) {
+      const t = item.kb_type || item.type;
+      if (t === 'tm') { updates.source_text = src; updates.target_text = tgt; }
+      else if (t === 'tb') { updates.source_term = src; updates.target_term = tgt; }
+      else { updates.pattern = src; }
+    }
+    await fetch('/api/kb/' + id, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(updates)});
+    refreshKbList();
+  } catch(e) { alert('保存失败: ' + e.message); }
+}
+
+function kbShowAddForm() {
+  const listEl = document.getElementById('kbList');
+  const form = document.createElement('div');
+  form.className = 'kb-add-form';
+  form.innerHTML = `
+    <h4 style="font-size:13px;margin-bottom:8px">添加术语</h4>
+    <input type="text" id="newTermSrc" placeholder="原文术语">
+    <input type="text" id="newTermTgt" placeholder="翻译">
+    <input type="text" id="newTermDomain" placeholder="领域（可选）">
+    <input type="text" id="newTermNote" placeholder="备注（可选）">
+    <div style="display:flex;gap:8px">
+      <button onclick="kbSubmitAdd()">保存</button>
+      <button class="cancel-btn" onclick="this.parentElement.parentElement.remove()">取消</button>
+    </div>`;
+  listEl.insertBefore(form, listEl.firstChild);
+}
+
+async function kbSubmitAdd() {
+  const src = document.getElementById('newTermSrc').value.trim();
+  const tgt = document.getElementById('newTermTgt').value.trim();
+  const domain = document.getElementById('newTermDomain').value.trim();
+  const note = document.getElementById('newTermNote').value.trim();
+  if (!src || !tgt) { alert('请填写原文术语和翻译'); return; }
+  try {
+    await fetch('/api/kb', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({
+      kb_type: 'tb', source_term: src, target_term: tgt, domain: domain,
+      source_lang: document.getElementById('sourceLang').value,
+      target_lang: document.getElementById('targetLang').value,
+      confidence: 1.0, source: 'manual', note: note
+    })});
+    refreshKbList();
+  } catch(e) { alert('添加失败: ' + e.message); }
+}
+
+async function kbExport() {
+  try {
+    const resp = await fetch('/api/kb/export', {method: 'POST'});
+    const data = await resp.json();
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'knowledge_base_export.json'; a.click();
+    URL.revokeObjectURL(url);
+  } catch(e) { alert('导出失败: ' + e.message); }
+}
+
+async function kbImport() {
+  document.getElementById('kbImportFile').click();
+}
+
+async function kbImportFileSelected(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = '';  // 清空，允许重复选同一文件
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    const resp = await fetch('/api/kb/import', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(data)
+    });
+    const result = await resp.json();
+    if (!result.ok) {
+      alert('❌ 导入格式错误\n请选择通过「导出」功能下载的知识库 JSON 文件');
+      return;
+    }
+    const imp = result.imported || {};
+    const dup = result.duplicated || {};
+    const impTotal = (imp.tm||0) + (imp.tb||0) + (imp.ri||0);
+    const dupTotal = (dup.tm||0) + (dup.tb||0) + (dup.ri||0);
+    if (impTotal === 0 && dupTotal > 0) {
+      alert(`⚠️ 全部为重复数据，未导入新内容\n\n重复跳过: ${dupTotal} 条\n  翻译记忆: ${dup.tm||0}\n  术语库: ${dup.tb||0}\n  评审经验: ${dup.ri||0}`);
+    } else if (dupTotal > 0) {
+      alert(`✅ 导入成功 ${impTotal} 条，重复跳过 ${dupTotal} 条\n\n新增:\n  翻译记忆: +${imp.tm||0}\n  术语库: +${imp.tb||0}\n  评审经验: +${imp.ri||0}\n重复:\n  翻译记忆: ${dup.tm||0}\n  术语库: ${dup.tb||0}\n  评审经验: ${dup.ri||0}`);
+    } else {
+      alert(`✅ 导入成功 ${impTotal} 条\n\n  翻译记忆: +${imp.tm||0}\n  术语库: +${imp.tb||0}\n  评审经验: +${imp.ri||0}`);
+    }
+    refreshKbList();
+    kbShowStats();
+  } catch(e) {
+    alert('❌ 导入格式错误\n请选择有效的知识库 JSON 文件');
+  }
+}
+
+async function kbShowStats() {
+  const statsEl = document.getElementById('kbStats');
+  try {
+    const resp = await fetch('/api/kb/stats');
+    const stats = await resp.json();
+    let html = '';
+    const names = {tm: '翻译记忆', tb: '术语库', ri: '评审经验'};
+    for (const [k, v] of Object.entries(stats)) {
+      html += `${names[k]}: ${v.count}条`;
+      const domains = Object.entries(v.domains).filter(([d]) => d && d !== '未分类');
+      if (domains.length > 0) html += ` (领域: ${domains.map(([d,c]) => `${d}×${c}`).join(', ')})`;
+      html += ' | ';
+    }
+    statsEl.innerHTML = html.slice(0, -3);
+  } catch(e) { statsEl.innerHTML = '统计加载失败'; }
+}
+
+
+// ── 页面初始化：加载模型状态 ──────────────────────────
+async function initPage() {
+  try {
+    const resp = await fetch('/api/status');
+    const st = await resp.json();
+    modelInfo = {main: st.model_main || '--', review: st.model_review || '--'};
+    // 更新节点模型标签
+    ['n1','n5','n6'].forEach(n => { const el = document.getElementById('model-'+n); if (el) el.textContent = modelInfo.main; });
+    ['n2','n3','n4','n4b'].forEach(n => { const el = document.getElementById('model-'+n); if (el) el.textContent = modelInfo.review; });
+    // 更新连接状态
+    if (st.has_key) {
+      setConnStatus('connected', `✓ ${st.mode === 'real' ? '已就绪' : '模拟模式'} · ${modelInfo.main}`);
+    } else {
+      setConnStatus('disconnected', '未配置 API Key');
+    }
+    // 加载知识库统计
+    kbShowStats();
+  } catch(e) {
+    setConnStatus('disconnected', '服务未响应');
+  }
+}
+initPage();
+
+</script>
+<!-- §3.5 任务历史面板 -->
+<div class="history-panel" id="historyPanel">
+  <h3>📜 历史任务 <span style="float:right;cursor:pointer;color:var(--muted)" onclick="toggleHistory()">✕</span></h3>
+  <div id="historyList"></div>
+</div>
+</body>
+</html>

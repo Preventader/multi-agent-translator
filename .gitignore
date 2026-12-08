@@ -1,0 +1,10 @@
+# 密钥/本地配置
+.env
+*.key
+*.secret
+# Python
+__pycache__/
+*.pyc
+.venv/
+# 会话/系统
+.DS_Store
